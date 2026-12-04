@@ -1,16 +1,45 @@
-
 import React from 'react';
 import {
   View,
   Text,
   ScrollView,
   StyleSheet,
+  TouchableOpacity,
+  Alert,
 } from 'react-native';
-import { Ticket, Plane, Armchair } from 'lucide-react-native';
+import { Ticket, Plane, Armchair, Trash2 } from 'lucide-react-native';
 import { useBooking } from '../context/BookingContext';
 
 export default function MyTicketsScreen() {
-  const { tickets } = useBooking();
+  const { tickets, cancelTicket } = useBooking();
+
+  const handleCancelPress = (ticket) => {
+    Alert.alert(
+      'Bilet İptali',
+      `${ticket.pnr} PNR kodlu (${ticket.flight?.origin} ➔ ${ticket.flight?.destination}) biletinizi iptal etmek istediğinize emin misiniz?`,
+      [
+        {
+          text: 'Vazgeç',
+          style: 'cancel',
+        },
+        {
+          text: 'Evet, İptal Et',
+          style: 'destructive',
+          onPress: async () => {
+            try {
+              await cancelTicket(ticket.pnr);
+              Alert.alert(
+                'Bilet İptal Edildi',
+                `${ticket.pnr} kodlu rezervasyonunuz iptal edildi ve iade süreci başlatıldı.`
+              );
+            } catch (error) {
+              Alert.alert('Hata', error.message);
+            }
+          },
+        },
+      ]
+    );
+  };
 
   return (
     <ScrollView
@@ -19,7 +48,7 @@ export default function MyTicketsScreen() {
     >
       <Text style={styles.title}>Biletlerim</Text>
       <Text style={styles.subtitle}>
-        Satın aldığınız uçak biletlerini burada görebilirsiniz.
+        Satın aldığınız uçak biletlerini burada görebilir veya iptal edebilirsiniz.
       </Text>
 
       {tickets.length === 0 ? (
@@ -149,6 +178,15 @@ export default function MyTicketsScreen() {
             <Text style={styles.bookingDate}>
               Rezervasyon tarihi: {ticket.bookedAt || '-'}
             </Text>
+
+            {/* Bilet İptal Butonu */}
+            <TouchableOpacity
+              style={styles.cancelBtn}
+              onPress={() => handleCancelPress(ticket)}
+            >
+              <Trash2 size={16} color="#DC2626" />
+              <Text style={styles.cancelBtnText}>Bileti İptal Et</Text>
+            </TouchableOpacity>
           </View>
         ))
       )}
@@ -338,5 +376,22 @@ const styles = StyleSheet.create({
     fontSize: 10,
     marginTop: 12,
     textAlign: 'right',
+  },
+  cancelBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: '#FEF2F2',
+    borderWidth: 1,
+    borderColor: '#FECACA',
+    borderRadius: 10,
+    paddingVertical: 11,
+    marginTop: 14,
+    gap: 6,
+  },
+  cancelBtnText: {
+    color: '#DC2626',
+    fontSize: 13,
+    fontWeight: '700',
   },
 });

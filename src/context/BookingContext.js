@@ -1,11 +1,9 @@
-
 import React, {
   createContext,
   useState,
   useEffect,
   useContext,
 } from 'react';
-
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
 const BookingContext = createContext();
@@ -24,13 +22,14 @@ export const BookingProvider = ({ children }) => {
 
   const loadSavedTickets = async () => {
     try {
-      const saved = await AsyncStorage.getItem('@saved_tickets');
-
-      if (saved) {
-        setTickets(JSON.parse(saved));
+      if (AsyncStorage && typeof AsyncStorage.getItem === 'function') {
+        const saved = await AsyncStorage.getItem('@saved_tickets');
+        if (saved) {
+          setTickets(JSON.parse(saved));
+        }
       }
     } catch (error) {
-      console.error('Biletler yüklenemedi:', error);
+      console.warn('AsyncStorage okuma uyarısı (bellekten devam ediliyor):', error.message);
     }
   };
 
@@ -99,21 +98,49 @@ export const BookingProvider = ({ children }) => {
         bookedAt: new Date().toLocaleDateString('tr-TR'),
       };
 
-      // Bileti kaydet
       const updatedTickets = [newTicket, ...tickets];
 
-      await AsyncStorage.setItem(
-        '@saved_tickets',
-        JSON.stringify(updatedTickets)
-      );
+      // Cihaz hafızasına kaydet
+      try {
+        if (AsyncStorage && typeof AsyncStorage.setItem === 'function') {
+          await AsyncStorage.setItem(
+            '@saved_tickets',
+            JSON.stringify(updatedTickets)
+          );
+        }
+      } catch (storageError) {
+        console.warn('AsyncStorage yazma uyarısı:', storageError.message);
+      }
 
       setTickets(updatedTickets);
 
       return newTicket;
-
     } catch (error) {
       console.error('Rezervasyon hatası:', error);
       throw error;
+    }
+  };
+
+  // Bilet İptali (PNR koduna göre bileti siler ve hafızayı günceller)
+  const cancelTicket = async (pnr) => {
+    try {
+      const updatedTickets = tickets.filter((ticket) => ticket.pnr !== pnr);
+
+      try {
+        if (AsyncStorage && typeof AsyncStorage.setItem === 'function') {
+          await AsyncStorage.setItem(
+            '@saved_tickets',
+            JSON.stringify(updatedTickets)
+          );
+        }
+      } catch (storageError) {
+        console.warn('AsyncStorage güncelleme uyarısı:', storageError.message);
+      }
+
+      setTickets(updatedTickets);
+    } catch (error) {
+      console.error('Bilet iptal hatası:', error);
+      throw new Error('Bilet iptal edilirken bir sorun oluştu.');
     }
   };
 
@@ -134,6 +161,7 @@ export const BookingProvider = ({ children }) => {
 
         tickets,
         completeBooking,
+        cancelTicket,
       }}
     >
       {children}
