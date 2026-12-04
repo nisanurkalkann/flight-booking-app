@@ -1,167 +1,342 @@
-import React, { useState } from 'react';
+
+import React from 'react';
 import {
   View,
   Text,
-  TextInput,
-  TouchableOpacity,
   ScrollView,
   StyleSheet,
-  Alert,
 } from 'react-native';
-import { CreditCard, CheckCircle2 } from 'lucide-react-native';
+import { Ticket, Plane, Armchair } from 'lucide-react-native';
 import { useBooking } from '../context/BookingContext';
 
-export default function CheckoutScreen({ navigation }) {
-  const { selectedFlight, selectedSeat, passengersCount, cabinClass, completeBooking } =
-    useBooking();
-
-  const [fullName, setFullName] = useState('');
-  const [tcNo, setTcNo] = useState('');
-  const [email, setEmail] = useState('');
-  const [cardNumber, setCardNumber] = useState('');
-
-  const classMultiplier = cabinClass === 'Business' ? 1.8 : 1;
-  const baseTotal = Math.round(selectedFlight.price * classMultiplier * passengersCount);
-  const seatExtra = selectedSeat?.extraFee || 0;
-  const grandTotal = baseTotal + seatExtra;
-
-  const handlePayment = async () => {
-    if (!fullName.trim() || tcNo.length < 11 || !email.includes('@')) {
-      Alert.alert('Eksik veya Hatalı Bilgi', 'Lütfen Ad Soyad, 11 haneli T.C. No ve E-posta girin.');
-      return;
-    }
-    if (cardNumber.replace(/\s/g, '').length < 16) {
-      Alert.alert('Kart Hatası', 'Lütfen 16 haneli kart numarasını girin.');
-      return;
-    }
-
-    const ticket = await completeBooking({ fullName, tcNo, email });
-    Alert.alert(
-      'Biletiniz Oluşturuldu!',
-      `PNR Kodunuz: ${ticket.pnr}\nBilet detayını Biletlerim sekmesinde görebilirsiniz.`,
-      [
-        {
-          text: 'Biletlerime Git',
-          onPress: () => {
-            navigation.popToTop();
-            navigation.navigate('MyTickets');
-          },
-        },
-      ]
-    );
-  };
+export default function MyTicketsScreen() {
+  const { tickets } = useBooking();
 
   return (
-    <ScrollView style={styles.container} contentContainerStyle={{ padding: 16 }}>
-      {/* Uçuş Özet Kartı */}
-      <View style={styles.summaryCard}>
-        <Text style={styles.summaryTitle}>
-          {selectedFlight.airline} ({selectedFlight.flightNumber})
-        </Text>
-        <Text style={styles.summaryRoute}>
-          {selectedFlight.origin} ➔ {selectedFlight.destination} | {selectedFlight.date}
-        </Text>
-        <Text style={styles.summaryDetail}>
-          Saat: {selectedFlight.departureTime} • Koltuk: {selectedSeat?.code} • {cabinClass} (
-          {passengersCount} Yolcu)
-        </Text>
-        <View style={styles.divider} />
-        <View style={styles.priceRow}>
-          <Text style={styles.totalLabel}>Toplam Tutar</Text>
-          <Text style={styles.totalValue}>{grandTotal.toLocaleString('tr-TR')} ₺</Text>
+    <ScrollView
+      style={styles.container}
+      contentContainerStyle={styles.content}
+    >
+      <Text style={styles.title}>Biletlerim</Text>
+      <Text style={styles.subtitle}>
+        Satın aldığınız uçak biletlerini burada görebilirsiniz.
+      </Text>
+
+      {tickets.length === 0 ? (
+        <View style={styles.emptyCard}>
+          <Ticket size={45} color="#94A3B8" />
+          <Text style={styles.emptyTitle}>
+            Henüz biletiniz bulunmuyor
+          </Text>
+          <Text style={styles.emptyText}>
+            Bir uçuş seçip rezervasyonunuzu tamamladığınızda
+            biletiniz burada görüntülenecek.
+          </Text>
         </View>
-      </View>
+      ) : (
+        tickets.map((ticket, index) => (
+          <View style={styles.ticketCard} key={ticket.pnr || index}>
+            <View style={styles.ticketHeader}>
+              <View>
+                <Text style={styles.airline}>
+                  {ticket.flight?.airline || 'Havayolu'}
+                </Text>
+                <Text style={styles.flightNumber}>
+                  {ticket.flight?.flightNumber || '-'}
+                </Text>
+              </View>
 
-      {/* Yolcu Bilgileri */}
-      <Text style={styles.sectionTitle}>Yolcu Bilgileri</Text>
-      <View style={styles.formCard}>
-        <TextInput
-          style={styles.input}
-          placeholder="Ad Soyad"
-          value={fullName}
-          onChangeText={setFullName}
-        />
-        <TextInput
-          style={styles.input}
-          placeholder="T.C. Kimlik Numarası (11 Hane)"
-          keyboardType="numeric"
-          maxLength={11}
-          value={tcNo}
-          onChangeText={setTcNo}
-        />
-        <TextInput
-          style={styles.input}
-          placeholder="E-posta Adresi"
-          keyboardType="email-address"
-          autoCapitalize="none"
-          value={email}
-          onChangeText={setEmail}
-        />
-      </View>
+              <View style={styles.pnrBox}>
+                <Text style={styles.pnrLabel}>PNR KODU</Text>
+                <Text style={styles.pnr}>{ticket.pnr}</Text>
+              </View>
+            </View>
 
-      {/* Ödeme Bilgileri */}
-      <Text style={styles.sectionTitle}>Kart Bilgileri (Test Simülasyonu)</Text>
-      <View style={styles.formCard}>
-        <View style={styles.cardInputRow}>
-          <CreditCard size={20} color="#2563EB" />
-          <TextInput
-            style={[styles.input, { borderWidth: 0, marginBottom: 0, flex: 1 }]}
-            placeholder="4543 6000 0000 0000"
-            keyboardType="numeric"
-            maxLength={16}
-            value={cardNumber}
-            onChangeText={setCardNumber}
-          />
-        </View>
-      </View>
+            <View style={styles.routeContainer}>
+              <View style={styles.airport}>
+                <Text style={styles.city}>
+                  {ticket.flight?.origin || '-'}
+                </Text>
+                <Text style={styles.airportLabel}>Kalkış</Text>
+              </View>
 
-      <TouchableOpacity style={styles.payBtn} onPress={handlePayment}>
-        <CheckCircle2 size={20} color="#FFF" />
-        <Text style={styles.payBtnText}>{grandTotal.toLocaleString('tr-TR')} ₺ Öde ve Bileti Al</Text>
-      </TouchableOpacity>
+              <Plane size={22} color="#2563EB" />
+
+              <View style={styles.airport}>
+                <Text style={styles.city}>
+                  {ticket.flight?.destination || '-'}
+                </Text>
+                <Text style={styles.airportLabel}>Varış</Text>
+              </View>
+            </View>
+
+            <View style={styles.divider} />
+
+            <View style={styles.detailRow}>
+              <Text style={styles.detailLabel}>Tarih</Text>
+              <Text style={styles.detailValue}>
+                {ticket.flight?.date || '-'}
+              </Text>
+            </View>
+
+            <View style={styles.detailRow}>
+              <Text style={styles.detailLabel}>Kalkış Saati</Text>
+              <Text style={styles.detailValue}>
+                {ticket.flight?.departureTime || '-'}
+              </Text>
+            </View>
+
+            <View style={styles.detailRow}>
+              <Text style={styles.detailLabel}>Kabin Sınıfı</Text>
+              <Text style={styles.detailValue}>
+                {ticket.cabinClass || '-'}
+              </Text>
+            </View>
+
+            <View style={styles.detailRow}>
+              <Text style={styles.detailLabel}>Yolcu Sayısı</Text>
+              <Text style={styles.detailValue}>
+                {ticket.passengersCount || 1}
+              </Text>
+            </View>
+
+            <View style={styles.seatSection}>
+              <View style={styles.sectionHeading}>
+                <Armchair size={18} color="#2563EB" />
+                <Text style={styles.sectionHeadingText}>
+                  Koltuk ve Yolcu Bilgileri
+                </Text>
+              </View>
+
+              {(ticket.seats || (ticket.seat ? [ticket.seat] : [])).map(
+                (seat, seatIndex) => {
+                  const passenger =
+                    ticket.passengerInfos?.[seatIndex] ||
+                    ticket.passengerInfo;
+
+                  return (
+                    <View
+                      style={styles.passengerRow}
+                      key={`${seat.code || 'seat'}-${seatIndex}`}
+                    >
+                      <View>
+                        <Text style={styles.passengerName}>
+                          {passenger?.fullName || 'Yolcu'}
+                        </Text>
+                        <Text style={styles.passengerEmail}>
+                          {passenger?.email || ''}
+                        </Text>
+                      </View>
+
+                      <View style={styles.seatBadge}>
+                        <Text style={styles.seatText}>
+                          {seat.code || '-'}
+                        </Text>
+                      </View>
+                    </View>
+                  );
+                }
+              )}
+            </View>
+
+            <View style={styles.totalContainer}>
+              <Text style={styles.totalLabel}>Toplam Tutar</Text>
+              <Text style={styles.totalPrice}>
+                {(ticket.totalPrice || 0).toLocaleString('tr-TR')} ₺
+              </Text>
+            </View>
+
+            <Text style={styles.bookingDate}>
+              Rezervasyon tarihi: {ticket.bookedAt || '-'}
+            </Text>
+          </View>
+        ))
+      )}
     </ScrollView>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#F1F5F9' },
-  summaryCard: { backgroundColor: '#1E293B', borderRadius: 14, padding: 16, marginBottom: 18 },
-  summaryTitle: { color: '#FFF', fontSize: 16, fontWeight: '700' },
-  summaryRoute: { color: '#93C5FD', fontSize: 14, fontWeight: '600', marginTop: 4 },
-  summaryDetail: { color: '#CBD5E1', fontSize: 13, marginTop: 4 },
-  divider: { height: 1, backgroundColor: '#334155', marginVertical: 12 },
-  priceRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  totalLabel: { color: '#94A3B8', fontSize: 14 },
-  totalValue: { color: '#38BDF8', fontSize: 20, fontWeight: '800' },
-  sectionTitle: { fontSize: 15, fontWeight: '700', color: '#334155', marginBottom: 8 },
-  formCard: { backgroundColor: '#FFF', borderRadius: 12, padding: 14, marginBottom: 16 },
-  input: {
-    borderWidth: 1,
-    borderColor: '#CBD5E1',
-    borderRadius: 8,
-    paddingHorizontal: 12,
-    height: 46,
-    marginBottom: 10,
-    fontSize: 15,
+  container: {
+    flex: 1,
+    backgroundColor: '#F1F5F9',
   },
-  cardInputRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    borderWidth: 1,
-    borderColor: '#CBD5E1',
-    borderRadius: 8,
-    paddingHorizontal: 12,
+  content: {
+    padding: 16,
+    paddingBottom: 30,
   },
-  payBtn: {
-    flexDirection: 'row',
-    backgroundColor: '#16A34A',
-    height: 52,
-    borderRadius: 12,
-    justifyContent: 'center',
+  title: {
+    fontSize: 25,
+    fontWeight: '800',
+    color: '#1E293B',
+  },
+  subtitle: {
+    color: '#64748B',
+    fontSize: 13,
+    marginTop: 5,
+    marginBottom: 20,
+  },
+  emptyCard: {
+    backgroundColor: '#FFF',
+    borderRadius: 16,
+    padding: 30,
     alignItems: 'center',
-    gap: 8,
+    marginTop: 30,
+  },
+  emptyTitle: {
+    fontSize: 17,
+    fontWeight: '700',
+    color: '#334155',
+    marginTop: 15,
+  },
+  emptyText: {
+    color: '#64748B',
+    textAlign: 'center',
+    fontSize: 13,
     marginTop: 8,
-    marginBottom: 30,
+    lineHeight: 20,
   },
-  payBtnText: { color: '#FFF', fontSize: 16, fontWeight: '700' },
+  ticketCard: {
+    backgroundColor: '#FFF',
+    borderRadius: 16,
+    padding: 16,
+    marginBottom: 18,
+    elevation: 3,
+  },
+  ticketHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+  },
+  airline: {
+    fontSize: 16,
+    fontWeight: '800',
+    color: '#1E293B',
+  },
+  flightNumber: {
+    color: '#64748B',
+    fontSize: 12,
+    marginTop: 4,
+  },
+  pnrBox: {
+    backgroundColor: '#EFF6FF',
+    padding: 10,
+    borderRadius: 8,
+    alignItems: 'center',
+  },
+  pnrLabel: {
+    fontSize: 9,
+    color: '#64748B',
+    fontWeight: '700',
+  },
+  pnr: {
+    fontSize: 15,
+    color: '#2563EB',
+    fontWeight: '800',
+    marginTop: 3,
+  },
+  routeContainer: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginVertical: 22,
+  },
+  airport: {
+    flex: 1,
+  },
+  city: {
+    fontSize: 17,
+    fontWeight: '800',
+    color: '#1E293B',
+  },
+  airportLabel: {
+    color: '#94A3B8',
+    fontSize: 11,
+    marginTop: 3,
+  },
+  divider: {
+    height: 1,
+    backgroundColor: '#E2E8F0',
+    marginBottom: 14,
+  },
+  detailRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    marginBottom: 11,
+  },
+  detailLabel: {
+    color: '#64748B',
+    fontSize: 13,
+  },
+  detailValue: {
+    color: '#334155',
+    fontSize: 13,
+    fontWeight: '600',
+  },
+  seatSection: {
+    backgroundColor: '#F8FAFC',
+    borderRadius: 10,
+    padding: 12,
+    marginTop: 5,
+  },
+  sectionHeading: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 7,
+    marginBottom: 12,
+  },
+  sectionHeadingText: {
+    color: '#334155',
+    fontWeight: '700',
+    fontSize: 13,
+  },
+  passengerRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    borderTopWidth: 1,
+    borderTopColor: '#E2E8F0',
+    paddingVertical: 10,
+  },
+  passengerName: {
+    fontSize: 13,
+    color: '#334155',
+    fontWeight: '700',
+  },
+  passengerEmail: {
+    fontSize: 11,
+    color: '#64748B',
+    marginTop: 3,
+  },
+  seatBadge: {
+    backgroundColor: '#DBEAFE',
+    paddingHorizontal: 13,
+    paddingVertical: 7,
+    borderRadius: 7,
+  },
+  seatText: {
+    color: '#1D4ED8',
+    fontWeight: '800',
+  },
+  totalContainer: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginTop: 16,
+  },
+  totalLabel: {
+    color: '#64748B',
+    fontSize: 13,
+  },
+  totalPrice: {
+    color: '#16A34A',
+    fontSize: 19,
+    fontWeight: '800',
+  },
+  bookingDate: {
+    color: '#94A3B8',
+    fontSize: 10,
+    marginTop: 12,
+    textAlign: 'right',
+  },
 });

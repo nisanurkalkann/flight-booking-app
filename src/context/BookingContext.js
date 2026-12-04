@@ -1,5 +1,11 @@
 
-import React, { createContext, useState, useEffect, useContext } from 'react';
+import React, {
+  createContext,
+  useState,
+  useEffect,
+  useContext,
+} from 'react';
+
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
 const BookingContext = createContext();
@@ -11,6 +17,7 @@ export const BookingProvider = ({ children }) => {
   const [cabinClass, setCabinClass] = useState('Economy');
   const [tickets, setTickets] = useState([]);
 
+  // Kayıtlı biletleri uygulama açıldığında yükle
   useEffect(() => {
     loadSavedTickets();
   }, []);
@@ -27,6 +34,7 @@ export const BookingProvider = ({ children }) => {
     }
   };
 
+  // Rezervasyonu tamamla
   const completeBooking = async (passengerInfos) => {
     try {
       if (!selectedFlight) {
@@ -34,42 +42,64 @@ export const BookingProvider = ({ children }) => {
       }
 
       if (selectedSeats.length !== passengersCount) {
-        throw new Error('Lütfen her yolcu için bir koltuk seçin.');
+        throw new Error('Her yolcu için bir koltuk seçmelisiniz.');
       }
 
-      if (passengerInfos.length !== passengersCount) {
+      if (
+        !Array.isArray(passengerInfos) ||
+        passengerInfos.length !== passengersCount
+      ) {
         throw new Error('Yolcu bilgileri eksik.');
       }
 
+      if (
+        passengerInfos.some(
+          (passenger) =>
+            !passenger.fullName?.trim() ||
+            !passenger.email?.trim()
+        )
+      ) {
+        throw new Error('Lütfen tüm yolcuların bilgilerini doldurun.');
+      }
+
+      // Benzersiz rezervasyon kodu oluştur
       const pnr = Math.random()
         .toString(36)
         .substring(2, 8)
         .toUpperCase();
 
-      const classMultiplier = cabinClass === 'Business' ? 1.8 : 1;
+      // Business sınıfı fiyat çarpanı
+      const classMultiplier =
+        cabinClass === 'Business' ? 1.8 : 1;
 
+      // Koltuk ek ücretlerini topla
       const seatExtra = selectedSeats.reduce(
-        (total, seat) => total + seat.extraFee,
+        (total, seat) => total + (seat.extraFee || 0),
         0
       );
 
+      // Toplam uçuş ücretini hesapla
       const baseTotal = Math.round(
-        selectedFlight.price * classMultiplier * passengersCount
+        selectedFlight.price *
+          classMultiplier *
+          passengersCount
       );
 
       const totalPrice = baseTotal + seatExtra;
 
+      // Yeni bilet oluştur
       const newTicket = {
         pnr,
         flight: selectedFlight,
         seats: selectedSeats,
-        passengers: passengerInfos,
         cabinClass,
         passengersCount,
+        passengerInfos,
         totalPrice,
         bookedAt: new Date().toLocaleDateString('tr-TR'),
       };
 
+      // Bileti kaydet
       const updatedTickets = [newTicket, ...tickets];
 
       await AsyncStorage.setItem(
@@ -82,7 +112,7 @@ export const BookingProvider = ({ children }) => {
       return newTicket;
 
     } catch (error) {
-      console.error('Bilet oluşturma hatası:', error);
+      console.error('Rezervasyon hatası:', error);
       throw error;
     }
   };
@@ -92,12 +122,16 @@ export const BookingProvider = ({ children }) => {
       value={{
         selectedFlight,
         setSelectedFlight,
+
         selectedSeats,
         setSelectedSeats,
+
         passengersCount,
         setPassengersCount,
+
         cabinClass,
         setCabinClass,
+
         tickets,
         completeBooking,
       }}
