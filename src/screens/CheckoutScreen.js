@@ -7,6 +7,8 @@ import {
   ScrollView,
   StyleSheet,
   Alert,
+  KeyboardAvoidingView,
+  Platform,
 } from 'react-native';
 import { CommonActions } from '@react-navigation/native';
 import { CreditCard, CheckCircle2, AlertCircle, Luggage } from 'lucide-react-native';
@@ -45,7 +47,6 @@ export default function CheckoutScreen({ navigation }) {
     );
   }, [passengersCount]);
 
-  // Gidiş-dönüş seçildiyse dönüş koltuklarını gidişle eşleştir (kullanıcıyı ekstra ekranda yormamak için)
   useEffect(() => {
     if (
       tripType === 'round-trip' &&
@@ -180,192 +181,199 @@ export default function CheckoutScreen({ navigation }) {
   }
 
   return (
-    <ScrollView
-      style={styles.container}
-      contentContainerStyle={{ padding: 16 }}
-      keyboardShouldPersistTaps="handled"
+    <KeyboardAvoidingView
+      style={{ flex: 1, backgroundColor: '#F1F5F9' }}
+      behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+      keyboardVerticalOffset={Platform.OS === 'ios' ? 92 : 24}
     >
-      {/* Uçuş Özeti */}
-      <View style={styles.summaryCard}>
-        <Text style={styles.summaryLegLabel}>GİDİŞ UÇUŞU</Text>
-        <Text style={styles.summaryTitle}>
-          {selectedFlight.airline} ({selectedFlight.flightNumber})
-        </Text>
-        <Text style={styles.summaryRoute}>
-          {selectedFlight.origin} ➔ {selectedFlight.destination} | {selectedFlight.date} • {selectedFlight.departureTime}
-        </Text>
-        <Text style={styles.summaryDetail}>
-          Koltuklar: {selectedSeats.map((seat) => seat.code).join(', ')}
-        </Text>
+      <ScrollView
+        style={styles.container}
+        contentContainerStyle={{ padding: 16, paddingBottom: 140 }}
+        keyboardShouldPersistTaps="handled"
+        showsVerticalScrollIndicator={false}
+      >
+        {/* Uçuş Özeti */}
+        <View style={styles.summaryCard}>
+          <Text style={styles.summaryLegLabel}>GİDİŞ UÇUŞU</Text>
+          <Text style={styles.summaryTitle}>
+            {selectedFlight.airline} ({selectedFlight.flightNumber})
+          </Text>
+          <Text style={styles.summaryRoute}>
+            {selectedFlight.origin} ➔ {selectedFlight.destination} | {selectedFlight.date} • {selectedFlight.departureTime}
+          </Text>
+          <Text style={styles.summaryDetail}>
+            Koltuklar: {selectedSeats.map((seat) => seat.code).join(', ')}
+          </Text>
 
-        {tripType === 'round-trip' && selectedReturnFlight && (
-          <>
-            <View style={styles.divider} />
-            <Text style={[styles.summaryLegLabel, { color: '#4ADE80' }]}>DÖNÜŞ UÇUŞU</Text>
-            <Text style={styles.summaryTitle}>
-              {selectedReturnFlight.airline} ({selectedReturnFlight.flightNumber})
-            </Text>
-            <Text style={styles.summaryRoute}>
-              {selectedReturnFlight.origin} ➔ {selectedReturnFlight.destination} | {selectedReturnFlight.date} • {selectedReturnFlight.departureTime}
-            </Text>
-            <Text style={styles.summaryDetail}>
-              Koltuklar: {selectedReturnSeats.map((seat) => seat.code).join(', ')}
-            </Text>
-          </>
-        )}
+          {tripType === 'round-trip' && selectedReturnFlight && (
+            <>
+              <View style={styles.divider} />
+              <Text style={[styles.summaryLegLabel, { color: '#4ADE80' }]}>DÖNÜŞ UÇUŞU</Text>
+              <Text style={styles.summaryTitle}>
+                {selectedReturnFlight.airline} ({selectedReturnFlight.flightNumber})
+              </Text>
+              <Text style={styles.summaryRoute}>
+                {selectedReturnFlight.origin} ➔ {selectedReturnFlight.destination} | {selectedReturnFlight.date} • {selectedReturnFlight.departureTime}
+              </Text>
+              <Text style={styles.summaryDetail}>
+                Koltuklar: {selectedReturnSeats.map((seat) => seat.code).join(', ')}
+              </Text>
+            </>
+          )}
 
-        <View style={styles.divider} />
+          <View style={styles.divider} />
 
-        <View style={styles.priceRow}>
-          <View>
-            <Text style={styles.totalLabel}>
-              {cabinClass} • {farePackage.name} ({passengersCount} Yolcu)
+          <View style={styles.priceRow}>
+            <View>
+              <Text style={styles.totalLabel}>
+                {cabinClass} • {farePackage.name} ({passengersCount} Yolcu)
+              </Text>
+            </View>
+            <Text style={styles.totalValue}>
+              {grandTotal.toLocaleString('tr-TR')} ₺
             </Text>
           </View>
-          <Text style={styles.totalValue}>
-            {grandTotal.toLocaleString('tr-TR')} ₺
-          </Text>
         </View>
-      </View>
 
-      {/* Tarife Paketi Seçimi */}
-      <Text style={styles.sectionTitle}>Tarife Paketi Seçimi</Text>
-      <View style={styles.packageList}>
-        {FARE_PACKAGES.map((pkg) => {
-          const isSelected = farePackage?.id === pkg.id;
-          return (
-            <TouchableOpacity
-              key={pkg.id}
-              style={[styles.packageCard, isSelected && styles.packageCardActive]}
-              onPress={() => setFarePackage(pkg)}
-            >
-              <View style={styles.packageHeader}>
-                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                  <Luggage size={17} color={isSelected ? '#2563EB' : '#475569'} />
-                  <Text style={[styles.packageName, isSelected && styles.packageNameActive]}>
-                    {pkg.name}
+        {/* Tarife Paketi Seçimi */}
+        <Text style={styles.sectionTitle}>Tarife Paketi Seçimi</Text>
+        <View style={styles.packageList}>
+          {FARE_PACKAGES.map((pkg) => {
+            const isSelected = farePackage?.id === pkg.id;
+            return (
+              <TouchableOpacity
+                key={pkg.id}
+                style={[styles.packageCard, isSelected && styles.packageCardActive]}
+                onPress={() => setFarePackage(pkg)}
+              >
+                <View style={styles.packageHeader}>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                    <Luggage size={17} color={isSelected ? '#2563EB' : '#475569'} />
+                    <Text style={[styles.packageName, isSelected && styles.packageNameActive]}>
+                      {pkg.name}
+                    </Text>
+                  </View>
+                  <Text style={[styles.packagePrice, isSelected && styles.packageNameActive]}>
+                    {pkg.extraPrice === 0 ? 'Dahil' : `+${pkg.extraPrice} ₺ / yolcu`}
                   </Text>
                 </View>
-                <Text style={[styles.packagePrice, isSelected && styles.packageNameActive]}>
-                  {pkg.extraPrice === 0 ? 'Dahil' : `+${pkg.extraPrice} ₺ / yolcu`}
-                </Text>
-              </View>
-              <Text style={styles.packageSpec}>• {pkg.baggage}</Text>
-              <Text style={styles.packageSpec}>• {pkg.changeRule}</Text>
-            </TouchableOpacity>
-          );
-        })}
-      </View>
+                <Text style={styles.packageSpec}>• {pkg.baggage}</Text>
+                <Text style={styles.packageSpec}>• {pkg.changeRule}</Text>
+              </TouchableOpacity>
+            );
+          })}
+        </View>
 
-      {/* Yolcu Bilgileri */}
-      <Text style={styles.sectionTitle}>Yolcu Bilgileri</Text>
-      {passengers.map((passenger, index) => (
-        <View style={styles.formCard} key={index}>
-          <Text style={styles.passengerTitle}>
-            Yolcu {index + 1} - Koltuk {selectedSeats[index]?.code || '-'}
+        {/* Yolcu Bilgileri */}
+        <Text style={styles.sectionTitle}>Yolcu Bilgileri</Text>
+        {passengers.map((passenger, index) => (
+          <View style={styles.formCard} key={index}>
+            <Text style={styles.passengerTitle}>
+              Yolcu {index + 1} - Koltuk {selectedSeats[index]?.code || '-'}
+            </Text>
+            <TextInput
+              style={styles.input}
+              placeholder="Ad Soyad"
+              autoCapitalize="words"
+              value={passenger.fullName}
+              onChangeText={(value) => updatePassenger(index, 'fullName', value)}
+            />
+            <TextInput
+              style={styles.input}
+              placeholder="E-posta Adresi"
+              keyboardType="email-address"
+              autoCapitalize="none"
+              value={passenger.email}
+              onChangeText={(value) => updatePassenger(index, 'email', value)}
+            />
+          </View>
+        ))}
+
+        {/* Kart Bilgileri */}
+        <Text style={styles.sectionTitle}>Kart Bilgileri (Test Simülasyonu)</Text>
+        <View style={styles.formCard}>
+          <View style={styles.cardHeaderRow}>
+            <Text style={styles.testInfo}>Gerçek ödeme yapılmaz. Test verisi girebilirsiniz.</Text>
+            <Text style={styles.cardCounter}>{rawCardDigits.length}/16</Text>
+          </View>
+
+          <Text style={styles.fieldLabel}>Kart Üzerindeki Ad Soyad</Text>
+          <TextInput
+            style={styles.input}
+            placeholder="Örn: NİSA NUR KALKAN"
+            autoCapitalize="characters"
+            value={cardHolder}
+            onChangeText={(value) => {
+              setErrorMessage('');
+              setCardHolder(value.toLocaleUpperCase('tr-TR'));
+            }}
+          />
+
+          <Text style={styles.fieldLabel}>Kart Numarası</Text>
+          <View style={[styles.cardInputRow, { marginBottom: 12 }]}>
+            <CreditCard size={20} color="#2563EB" />
+            <TextInput
+              style={styles.cardInput}
+              placeholder="1234 5678 1234 5678"
+              keyboardType="numeric"
+              maxLength={19}
+              value={cardNumber}
+              onChangeText={handleCardNumberChange}
+            />
+          </View>
+
+          <View style={styles.rowInputs}>
+            <View style={{ flex: 1, marginRight: 8 }}>
+              <Text style={styles.fieldLabel}>Son Kullanma (AA/YY)</Text>
+              <TextInput
+                style={styles.input}
+                placeholder="08/28"
+                keyboardType="numeric"
+                maxLength={5}
+                value={expiryDate}
+                onChangeText={handleExpiryChange}
+              />
+            </View>
+
+            <View style={{ flex: 1, marginLeft: 8 }}>
+              <Text style={styles.fieldLabel}>CVV</Text>
+              <TextInput
+                style={styles.input}
+                placeholder="123"
+                keyboardType="numeric"
+                maxLength={3}
+                secureTextEntry
+                value={cvv}
+                onChangeText={(value) => {
+                  setErrorMessage('');
+                  setCvv(value.replace(/\D/g, ''));
+                }}
+              />
+            </View>
+          </View>
+        </View>
+
+        {errorMessage ? (
+          <View style={styles.errorBanner}>
+            <AlertCircle size={18} color="#DC2626" />
+            <Text style={styles.errorBannerText}>{errorMessage}</Text>
+          </View>
+        ) : null}
+
+        <TouchableOpacity
+          style={[styles.payBtn, isProcessing && styles.disabledBtn]}
+          onPress={handlePayment}
+          disabled={isProcessing}
+        >
+          <CheckCircle2 size={20} color="#FFF" />
+          <Text style={styles.payBtnText}>
+            {isProcessing
+              ? 'İşlem Yapılıyor...'
+              : `${grandTotal.toLocaleString('tr-TR')} ₺ Öde ve Bileti Al`}
           </Text>
-          <TextInput
-            style={styles.input}
-            placeholder="Ad Soyad"
-            autoCapitalize="words"
-            value={passenger.fullName}
-            onChangeText={(value) => updatePassenger(index, 'fullName', value)}
-          />
-          <TextInput
-            style={styles.input}
-            placeholder="E-posta Adresi"
-            keyboardType="email-address"
-            autoCapitalize="none"
-            value={passenger.email}
-            onChangeText={(value) => updatePassenger(index, 'email', value)}
-          />
-        </View>
-      ))}
-
-      {/* Kart Bilgileri */}
-      <Text style={styles.sectionTitle}>Kart Bilgileri (Test Simülasyonu)</Text>
-      <View style={styles.formCard}>
-        <View style={styles.cardHeaderRow}>
-          <Text style={styles.testInfo}>Gerçek ödeme yapılmaz. Test verisi girebilirsiniz.</Text>
-          <Text style={styles.cardCounter}>{rawCardDigits.length}/16</Text>
-        </View>
-
-        <Text style={styles.fieldLabel}>Kart Üzerindeki Ad Soyad</Text>
-        <TextInput
-          style={styles.input}
-          placeholder="Örn: NİSA NUR KALKAN"
-          autoCapitalize="characters"
-          value={cardHolder}
-          onChangeText={(value) => {
-            setErrorMessage('');
-            setCardHolder(value.toLocaleUpperCase('tr-TR'));
-          }}
-        />
-
-        <Text style={styles.fieldLabel}>Kart Numarası</Text>
-        <View style={[styles.cardInputRow, { marginBottom: 12 }]}>
-          <CreditCard size={20} color="#2563EB" />
-          <TextInput
-            style={styles.cardInput}
-            placeholder="1234 5678 1234 5678"
-            keyboardType="numeric"
-            maxLength={19}
-            value={cardNumber}
-            onChangeText={handleCardNumberChange}
-          />
-        </View>
-
-        <View style={styles.rowInputs}>
-          <View style={{ flex: 1, marginRight: 8 }}>
-            <Text style={styles.fieldLabel}>Son Kullanma (AA/YY)</Text>
-            <TextInput
-              style={styles.input}
-              placeholder="08/28"
-              keyboardType="numeric"
-              maxLength={5}
-              value={expiryDate}
-              onChangeText={handleExpiryChange}
-            />
-          </View>
-
-          <View style={{ flex: 1, marginLeft: 8 }}>
-            <Text style={styles.fieldLabel}>CVV</Text>
-            <TextInput
-              style={styles.input}
-              placeholder="123"
-              keyboardType="numeric"
-              maxLength={3}
-              secureTextEntry
-              value={cvv}
-              onChangeText={(value) => {
-                setErrorMessage('');
-                setCvv(value.replace(/\D/g, ''));
-              }}
-            />
-          </View>
-        </View>
-      </View>
-
-      {errorMessage ? (
-        <View style={styles.errorBanner}>
-          <AlertCircle size={18} color="#DC2626" />
-          <Text style={styles.errorBannerText}>{errorMessage}</Text>
-        </View>
-      ) : null}
-
-      <TouchableOpacity
-        style={[styles.payBtn, isProcessing && styles.disabledBtn]}
-        onPress={handlePayment}
-        disabled={isProcessing}
-      >
-        <CheckCircle2 size={20} color="#FFF" />
-        <Text style={styles.payBtnText}>
-          {isProcessing
-            ? 'İşlem Yapılıyor...'
-            : `${grandTotal.toLocaleString('tr-TR')} ₺ Öde ve Bileti Al`}
-        </Text>
-      </TouchableOpacity>
-    </ScrollView>
+        </TouchableOpacity>
+      </ScrollView>
+    </KeyboardAvoidingView>
   );
 }
 
