@@ -1,8 +1,9 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useState, useMemo } from 'react';
 import {
   View,
   Text,
   FlatList,
+  ScrollView,
   TouchableOpacity,
   StyleSheet,
   ActivityIndicator,
@@ -12,44 +13,90 @@ import { searchFlights } from '../services/flightApi';
 import { useBooking } from '../context/BookingContext';
 
 export default function FlightResultsScreen({ route, navigation }) {
-  const { origin, destination, departureDate } = route.params;
-  const { setSelectedFlight, cabinClass } = useBooking();
+  const {
+    origin,
+    destination,
+    departureDate,
+    returnDate,
+    step = 'outbound',
+  } = route.params;
+
+  const {
+    tripType,
+    setSelectedFlight,
+    setSelectedReturnFlight,
+    cabinClass,
+  } = useBooking();
 
   const [flights, setFlights] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [sortBy, setSortBy] = useState('price'); // 'price' | 'time'
+  const [sortBy, setSortBy] = useState('price_asc'); // 'price_asc' | 'price_desc' | 'time'
+  const [selectedAirline, setSelectedAirline] = useState('ALL');
+
+  const isReturnStep = step === 'return';
 
   useEffect(() => {
+    setSelectedAirline('ALL');
     fetchData();
-  }, []);
+  }, [origin, destination, departureDate, step]);
 
-const fetchData = async () => {
-  try {
-    setLoading(true);
+  const fetchData = async () => {
+    try {
+      setLoading(true);
+      const data = await searchFlights({
+        origin,
+        destination,
+        departureDate,
+      });
+      setFlights(data);
+    } catch (error) {
+      console.error('Uçuşlar alınamadı:', error);
+      setFlights([]);
+    } finally {
+      setLoading(false);
+    }
+  };
 
-    const data = await searchFlights({
-      origin,
-      destination,
-      departureDate
+  // Mevcut uçuşlardaki benzersiz havayollarını çıkar
+  const airlines = useMemo(() => {
+    const unique = Array.from(new Set(flights.map((f) => f.airline).filter(Boolean)));
+    return ['ALL', ...unique];
+  }, [flights]);
+
+  // Filtrelenmiş ve sıralanmış uçuş listesi
+  const filteredAndSortedFlights = useMemo(() => {
+    const filtered =
+      selectedAirline === 'ALL'
+        ? flights
+        : flights.filter((f) => f.airline === selectedAirline);
+
+    return [...filtered].sort((a, b) => {
+      if (sortBy === 'price_asc') return a.price - b.price;
+      if (sortBy === 'price_desc') return b.price - a.price;
+      return a.departureTime.localeCompare(b.departureTime);
     });
-
-    setFlights(data);
-  } catch (error) {
-    console.error('Uçuşlar alınamadı:', error);
-    setFlights([]);
-  } finally {
-    setLoading(false);
-  }
-};
-
-  const sortedFlights = [...flights].sort((a, b) => {
-    if (sortBy === 'price') return a.price - b.price;
-    return a.departureTime.localeCompare(b.departureTime);
-  });
+  }, [flights, selectedAirline, sortBy]);
 
   const handleSelectFlight = (flight) => {
-    setSelectedFlight(flight);
-    navigation.navigate('SeatSelection');
+    if (tripType === 'round-trip' && !isReturnStep) {
+      // 1. Gidiş uçuşunu kaydet ve dönüş uçuşu listesine geç
+      setSelectedFlight(flight);
+      navigation.push('FlightResults', {
+        origin: destination,
+        destination: origin,
+        departureDate: returnDate,
+        returnDate,
+        step: 'return',
+      });
+    } else if (tripType === 'round-trip' && isReturnStep) {
+      // 2. Dönüş uçuşunu kaydet ve koltuk seçimine geç
+      setSelectedReturnFlight(flight);
+      navigation.navigate('SeatSelection');
+    } else {
+      // Tek yön akışı
+      setSelectedFlight(flight);
+      navigation.navigate('SeatSelection');
+    }
   };
 
   const classMultiplier = cabinClass === 'Business' ? 1.8 : 1;
@@ -58,27 +105,55 @@ const fetchData = async () => {
     return (
       <View style={styles.center}>
         <ActivityIndicator size="large" color="#2563EB" />
-        <Text style={styles.loadingText}>Canlı uçuşlar aranıyor...</Text>
+        <Text style={styles.loadingText}>
+          {isReturnStep ? 'Dönüş uçuşları aranıyor...' : 'Gidiş uçuşları aranıyor...'}
+        </Text>
       </View>
     );
   }
 
   return (
     <View style={styles.container}>
-      {/* Üst Rota Özeti ve Sıralama */}
+      {/* Üst Rota Özeti, Sıralama ve Havayolu Filtreleri */}
       <View style={styles.topBar}>
-        <Text style={styles.routeTitle}>
-          {origin} ➔ {destination} • {departureDate}
-        </Text>
+        <View style={styles.stepHeader}>
+          {tripType === 'round-trip' && (
+            <View
+              style={[
+                styles.stepBadge,
+                isReturnStep ? styles.returnBadge : styles.outboundBadge,
+              ]}
+            >
+              <Text style={styles.stepBadgeText}>
+                {isReturnStep ? '2/2 DÖNÜŞ UÇUŞU' : '1/2 GİDİŞ UÇUŞU'}
+              </Text>
+            </View>
+          )}
+          <Text style={styles.routeTitle}>
+            {origin} ➔ {destination} • {departureDate}
+          </Text>
+        </View>
+
+        {/* Sıralama Seçenekleri */}
         <View style={styles.sortRow}>
           <TouchableOpacity
-            style={[styles.sortBtn, sortBy === 'price' && styles.sortBtnActive]}
-            onPress={() => setSortBy('price')}
+            style={[styles.sortBtn, sortBy === 'price_asc' && styles.sortBtnActive]}
+            onPress={() => setSortBy('price_asc')}
           >
-            <Text style={[styles.sortText, sortBy === 'price' && styles.sortTextActive]}>
+            <Text style={[styles.sortText, sortBy === 'price_asc' && styles.sortTextActive]}>
               En Ucuz
             </Text>
           </TouchableOpacity>
+
+          <TouchableOpacity
+            style={[styles.sortBtn, sortBy === 'price_desc' && styles.sortBtnActive]}
+            onPress={() => setSortBy('price_desc')}
+          >
+            <Text style={[styles.sortText, sortBy === 'price_desc' && styles.sortTextActive]}>
+              En Pahalı
+            </Text>
+          </TouchableOpacity>
+
           <TouchableOpacity
             style={[styles.sortBtn, sortBy === 'time' && styles.sortBtnActive]}
             onPress={() => setSortBy('time')}
@@ -88,12 +163,49 @@ const fetchData = async () => {
             </Text>
           </TouchableOpacity>
         </View>
+
+        {/* Havayolu Filtre Çipleri */}
+        {airlines.length > 1 && (
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={styles.filterScroll}
+          >
+            {airlines.map((airline) => {
+              const isSelected = selectedAirline === airline;
+              return (
+                <TouchableOpacity
+                  key={airline}
+                  style={[styles.filterChip, isSelected && styles.filterChipActive]}
+                  onPress={() => setSelectedAirline(airline)}
+                >
+                  <Text
+                    style={[
+                      styles.filterChipText,
+                      isSelected && styles.filterChipTextActive,
+                    ]}
+                  >
+                    {airline === 'ALL' ? 'Tüm Havayolları' : airline}
+                  </Text>
+                </TouchableOpacity>
+              );
+            })}
+          </ScrollView>
+        )}
       </View>
 
       <FlatList
-        data={sortedFlights}
-        keyExtractor={(item) => item.id}
+        data={filteredAndSortedFlights}
+        keyExtractor={(item) => `${step}-${item.id}`}
         contentContainerStyle={{ padding: 16 }}
+        ListEmptyComponent={
+          <View style={styles.emptyBox}>
+            <Text style={styles.emptyTitle}>Uygun uçuş bulunamadı</Text>
+            <Text style={styles.emptySub}>
+              Farklı bir havayolu filtresi veya tarih seçerek tekrar deneyebilirsiniz.
+            </Text>
+          </View>
+        }
         renderItem={({ item }) => {
           const finalPrice = Math.round(item.price * classMultiplier);
           return (
@@ -152,17 +264,59 @@ const styles = StyleSheet.create({
     borderBottomWidth: 1,
     borderBottomColor: '#E2E8F0',
   },
-  routeTitle: { fontSize: 15, fontWeight: '700', color: '#0F172A', marginBottom: 10 },
-  sortRow: { flexDirection: 'row', gap: 10 },
+  stepHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    flexWrap: 'wrap',
+    gap: 8,
+    marginBottom: 10,
+  },
+  stepBadge: {
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 6,
+  },
+  outboundBadge: { backgroundColor: '#DBEAFE' },
+  returnBadge: { backgroundColor: '#DCFCE7' },
+  stepBadgeText: { fontSize: 11, fontWeight: '800', color: '#1E293B' },
+  routeTitle: { fontSize: 15, fontWeight: '700', color: '#0F172A' },
+  sortRow: { flexDirection: 'row', gap: 8 },
   sortBtn: {
-    paddingHorizontal: 14,
+    paddingHorizontal: 13,
     paddingVertical: 6,
     borderRadius: 20,
     backgroundColor: '#F1F5F9',
   },
   sortBtnActive: { backgroundColor: '#2563EB' },
-  sortText: { fontSize: 13, fontWeight: '600', color: '#475569' },
+  sortText: { fontSize: 12, fontWeight: '600', color: '#475569' },
   sortTextActive: { color: '#FFF' },
+  filterScroll: {
+    marginTop: 10,
+    gap: 8,
+  },
+  filterChip: {
+    paddingHorizontal: 12,
+    paddingVertical: 5,
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: '#CBD5E1',
+    backgroundColor: '#F8FAFC',
+  },
+  filterChipActive: {
+    borderColor: '#2563EB',
+    backgroundColor: '#EFF6FF',
+  },
+  filterChipText: { fontSize: 12, fontWeight: '600', color: '#475569' },
+  filterChipTextActive: { color: '#2563EB', fontWeight: '700' },
+  emptyBox: {
+    backgroundColor: '#FFF',
+    borderRadius: 14,
+    padding: 24,
+    alignItems: 'center',
+    marginTop: 20,
+  },
+  emptyTitle: { fontSize: 16, fontWeight: '700', color: '#334155' },
+  emptySub: { fontSize: 13, color: '#64748B', textAlign: 'center', marginTop: 6 },
   flightCard: {
     backgroundColor: '#FFF',
     borderRadius: 14,

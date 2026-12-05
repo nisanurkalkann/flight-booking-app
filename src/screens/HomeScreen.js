@@ -20,27 +20,25 @@ import {
 } from 'lucide-react-native';
 import { useBooking } from '../context/BookingContext';
 
-// Şehir - IATA Kodu Eşleştirme Sözlüğü
 const AIRPORTS = [
-  { code: 'IST', city: 'İSTANBUL', name: 'İstanbul Havalimanı' },
-  { code: 'SAW', city: 'İSTANBUL (SABİHA GÖKÇEN)', name: 'Sabiha Gökçen Havalimanı' },
-  { code: 'ESB', city: 'ANKARA', name: 'Esenboğa Havalimanı' },
-  { code: 'ADB', city: 'İZMİR', name: 'Adnan Menderes Havalimanı' },
-  { code: 'AYT', city: 'ANTALYA', name: 'Antalya Havalimanı' },
-  { code: 'TZX', city: 'TRABZON', name: 'Trabzon Havalimanı' },
-  { code: 'ADA', city: 'ADANA', name: 'Şakirpaşa / Çukurova Havalimanı' },
-  { code: 'GZT', city: 'GAZİANTEP', name: 'Oğuzeli Havalimanı' },
-  { code: 'BJV', city: 'BODRUM', name: 'Milas-Bodrum Havalimanı' },
-  { code: 'DLM', city: 'DALAMAN', name: 'Dalaman Havalimanı' },
-  { code: 'LHR', city: 'LONDRA', name: 'Heathrow Havalimanı' },
-  { code: 'CDG', city: 'PARİS', name: 'Charles de Gaulle' },
-  { code: 'FRA', city: 'FRANKFURT', name: 'Frankfurt Havalimanı' },
-  { code: 'AMS', city: 'AMSTERDAM', name: 'Schiphol Havalimanı' },
+  { code: 'IST', city: 'İSTANBUL' },
+  { code: 'SAW', city: 'İSTANBUL (SABİHA GÖKÇEN)' },
+  { code: 'ESB', city: 'ANKARA' },
+  { code: 'ADB', city: 'İZMİR' },
+  { code: 'AYT', city: 'ANTALYA' },
+  { code: 'TZX', city: 'TRABZON' },
+  { code: 'ADA', city: 'ADANA' },
+  { code: 'GZT', city: 'GAZİANTEP' },
+  { code: 'BJV', city: 'BODRUM' },
+  { code: 'DLM', city: 'DALAMAN' },
+  { code: 'LHR', city: 'LONDRA' },
+  { code: 'CDG', city: 'PARİS' },
+  { code: 'FRA', city: 'FRANKFURT' },
+  { code: 'AMS', city: 'AMSTERDAM' },
 ];
 
 const POPULAR_AIRPORTS = AIRPORTS.slice(0, 5);
 
-// Türkçe karakterleri normalize ederek karşılaştırma yapar (örn: izmir -> IZMIR)
 const normalizeText = (text) =>
   text
     .trim()
@@ -52,12 +50,9 @@ const normalizeText = (text) =>
     .replace(/Ö/g, 'O')
     .replace(/Ç/g, 'C');
 
-// Kullanıcının girdiği şehir adını veya kodu IATA koduna çevirir
 const resolveToIataCode = (input) => {
   const normalized = normalizeText(input);
   if (!normalized) return '';
-
-  // 1. Tam IATA kodu veya şehir eşleşmesi ara
   const exactMatch = AIRPORTS.find(
     (a) =>
       a.code === normalized ||
@@ -65,34 +60,28 @@ const resolveToIataCode = (input) => {
       normalizeText(a.city).startsWith(normalized)
   );
   if (exactMatch) return exactMatch.code;
-
-  // 2. Parantez içi kod varsa ayıkla (Örn: "İSTANBUL (IST)" -> "IST")
-  const codeInParens = normalized.match(/\(([A-Z]{3})\)/);
-  if (codeInParens) return codeInParens[1];
-
-  // 3. Hiçbiri yoksa girilen 3 harfli kodu doğrudan döndür
   return normalized.slice(0, 3);
 };
 
 export default function HomeScreen({ navigation }) {
-  const { passengersCount, setPassengersCount, cabinClass, setCabinClass } = useBooking();
+  const {
+    tripType,
+    setTripType,
+    returnDate,
+    setReturnDate,
+    passengersCount,
+    setPassengersCount,
+    cabinClass,
+    setCabinClass,
+    resetBookingSelections,
+  } = useBooking();
 
   const [origin, setOrigin] = useState('İSTANBUL');
   const [destination, setDestination] = useState('ANKARA');
   const [departureDate, setDepartureDate] = useState('2026-12-10');
 
-  const [focusedField, setFocusedField] = useState(null); // 'origin' | 'destination' | null
+  const [focusedField, setFocusedField] = useState(null);
   const [passengerLimitWarning, setPassengerLimitWarning] = useState(false);
-
-  const handleOriginChange = (text) => {
-    setOrigin(text.toLocaleUpperCase('tr-TR'));
-    setFocusedField('origin');
-  };
-
-  const handleDestinationChange = (text) => {
-    setDestination(text.toLocaleUpperCase('tr-TR'));
-    setFocusedField('destination');
-  };
 
   const swapLocations = () => {
     const temp = origin;
@@ -118,7 +107,6 @@ export default function HomeScreen({ navigation }) {
   const getFilteredAirports = (query) => {
     const normalizedQuery = normalizeText(query);
     if (!normalizedQuery) return POPULAR_AIRPORTS;
-
     return AIRPORTS.filter(
       (airport) =>
         normalizeText(airport.city).includes(normalizedQuery) ||
@@ -138,14 +126,23 @@ export default function HomeScreen({ navigation }) {
     const destinationCode = resolveToIataCode(destination);
 
     if (originCode === destinationCode) {
-      Alert.alert('Hatalı Rota', 'Kalkış ve varış şehri/havalimanı aynı olamaz.');
+      Alert.alert('Hatalı Rota', 'Kalkış ve varış noktası aynı olamaz.');
       return;
     }
+
+    if (tripType === 'round-trip' && !returnDate.trim()) {
+      Alert.alert('Eksik Tarih', 'Lütfen dönüş tarihini girin.');
+      return;
+    }
+
+    resetBookingSelections();
 
     navigation.navigate('FlightResults', {
       origin: originCode,
       destination: destinationCode,
       departureDate,
+      returnDate: tripType === 'round-trip' ? returnDate : null,
+      step: 'outbound', // 'outbound' | 'return'
     });
   };
 
@@ -159,14 +156,49 @@ export default function HomeScreen({ navigation }) {
         contentContainerStyle={styles.scrollContent}
         keyboardShouldPersistTaps="handled"
       >
-        {/* Üst Başlık */}
         <View style={styles.header}>
           <Text style={styles.greeting}>Nereye uçmak istersin?</Text>
-          <Text style={styles.subtitle}>Şehir adı veya havalimanı kodu ile en uygun bileti bul</Text>
+          <Text style={styles.subtitle}>Tek yön veya gidiş-dönüş en uygun bileti bul</Text>
         </View>
 
-        {/* Arama Kartı */}
         <View style={styles.card}>
+          {/* Tek Yön / Gidiş-Dönüş Seçici */}
+          <View style={styles.tripToggleContainer}>
+            <TouchableOpacity
+              style={[
+                styles.tripToggleBtn,
+                tripType === 'one-way' && styles.tripToggleBtnActive,
+              ]}
+              onPress={() => setTripType('one-way')}
+            >
+              <Text
+                style={[
+                  styles.tripToggleText,
+                  tripType === 'one-way' && styles.tripToggleTextActive,
+                ]}
+              >
+                Tek Yön
+              </Text>
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              style={[
+                styles.tripToggleBtn,
+                tripType === 'round-trip' && styles.tripToggleBtnActive,
+              ]}
+              onPress={() => setTripType('round-trip')}
+            >
+              <Text
+                style={[
+                  styles.tripToggleText,
+                  tripType === 'round-trip' && styles.tripToggleTextActive,
+                ]}
+              >
+                Gidiş - Dönüş
+              </Text>
+            </TouchableOpacity>
+          </View>
+
           {/* Nereden */}
           <Text style={styles.label}>Nereden (Şehir veya Kod)</Text>
           <View style={styles.inputRow}>
@@ -174,14 +206,16 @@ export default function HomeScreen({ navigation }) {
             <TextInput
               style={styles.input}
               value={origin}
-              onChangeText={handleOriginChange}
+              onChangeText={(text) => {
+                setOrigin(text.toLocaleUpperCase('tr-TR'));
+                setFocusedField('origin');
+              }}
               onFocus={() => setFocusedField('origin')}
               placeholder="Örn: İSTANBUL veya IST"
               autoCapitalize="characters"
             />
           </View>
 
-          {/* Nereden Otomatik Tamamlama Listesi */}
           {originSuggestions.length > 0 && (
             <View style={styles.suggestionBox}>
               {originSuggestions.slice(0, 4).map((item) => (
@@ -200,7 +234,7 @@ export default function HomeScreen({ navigation }) {
             </View>
           )}
 
-          {/* Yer Değiştirme Butonu */}
+          {/* Yer Değiştirme */}
           <TouchableOpacity style={styles.swapButton} onPress={swapLocations}>
             <ArrowUpDown size={18} color="#2563EB" />
           </TouchableOpacity>
@@ -212,14 +246,16 @@ export default function HomeScreen({ navigation }) {
             <TextInput
               style={styles.input}
               value={destination}
-              onChangeText={handleDestinationChange}
+              onChangeText={(text) => {
+                setDestination(text.toLocaleUpperCase('tr-TR'));
+                setFocusedField('destination');
+              }}
               onFocus={() => setFocusedField('destination')}
               placeholder="Örn: ANKARA veya ESB"
               autoCapitalize="characters"
             />
           </View>
 
-          {/* Nereye Otomatik Tamamlama Listesi */}
           {destinationSuggestions.length > 0 && (
             <View style={styles.suggestionBox}>
               {destinationSuggestions.slice(0, 4).map((item) => (
@@ -238,35 +274,48 @@ export default function HomeScreen({ navigation }) {
             </View>
           )}
 
-          {/* Tarih */}
-          <Text style={[styles.label, { marginTop: 14 }]}>Gidiş Tarihi (YYYY-AA-GG)</Text>
-          <View style={styles.inputRow}>
-            <Calendar size={20} color="#2563EB" />
-            <TextInput
-              style={styles.input}
-              value={departureDate}
-              onChangeText={setDepartureDate}
-              placeholder="2026-12-10"
-            />
+          {/* Tarih Alanları */}
+          <View style={styles.dateRow}>
+            <View style={{ flex: 1, marginRight: tripType === 'round-trip' ? 6 : 0 }}>
+              <Text style={[styles.label, { marginTop: 14 }]}>Gidiş Tarihi</Text>
+              <View style={styles.inputRow}>
+                <Calendar size={18} color="#2563EB" />
+                <TextInput
+                  style={styles.input}
+                  value={departureDate}
+                  onChangeText={setDepartureDate}
+                  placeholder="2026-12-10"
+                />
+              </View>
+            </View>
+
+            {tripType === 'round-trip' && (
+              <View style={{ flex: 1, marginLeft: 6 }}>
+                <Text style={[styles.label, { marginTop: 14 }]}>Dönüş Tarihi</Text>
+                <View style={styles.inputRow}>
+                  <Calendar size={18} color="#16A34A" />
+                  <TextInput
+                    style={styles.input}
+                    value={returnDate}
+                    onChangeText={setReturnDate}
+                    placeholder="2026-12-15"
+                  />
+                </View>
+              </View>
+            )}
           </View>
 
-          {/* Yolcu ve Kabin Sınıfı */}
+          {/* Yolcu ve Sınıf */}
           <View style={styles.optionsRow}>
             <View style={{ flex: 1, marginRight: 8 }}>
               <Text style={styles.label}>Yolcu (Max 6)</Text>
               <View style={styles.counterBox}>
                 <Users size={18} color="#475569" />
-                <TouchableOpacity
-                  onPress={handleDecreasePassenger}
-                  style={styles.counterBtn}
-                >
+                <TouchableOpacity onPress={handleDecreasePassenger} style={styles.counterBtn}>
                   <Text style={styles.counterBtnText}>-</Text>
                 </TouchableOpacity>
                 <Text style={styles.counterValue}>{passengersCount}</Text>
-                <TouchableOpacity
-                  onPress={handleIncreasePassenger}
-                  style={styles.counterBtn}
-                >
+                <TouchableOpacity onPress={handleIncreasePassenger} style={styles.counterBtn}>
                   <Text
                     style={[
                       styles.counterBtnText,
@@ -290,7 +339,6 @@ export default function HomeScreen({ navigation }) {
             </View>
           </View>
 
-          {/* Maksimum Yolcu Sınırı Uyarı Mesajı */}
           {passengerLimitWarning && (
             <View style={styles.warningBox}>
               <AlertCircle size={15} color="#DC2626" />
@@ -300,14 +348,12 @@ export default function HomeScreen({ navigation }) {
             </View>
           )}
 
-          {/* Ara Butonu */}
           <TouchableOpacity style={styles.searchBtn} onPress={handleSearch}>
             <Search size={20} color="#FFF" />
             <Text style={styles.searchBtnText}>Uçuş Ara</Text>
           </TouchableOpacity>
         </View>
 
-        {/* Hızlı Seçim Çipleri */}
         <Text style={styles.sectionTitle}>Popüler Şehirler (Varış için dokun)</Text>
         <View style={styles.chipsContainer}>
           {POPULAR_AIRPORTS.map((item) => (
@@ -332,9 +378,9 @@ export default function HomeScreen({ navigation }) {
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: '#F1F5F9' },
   scrollContent: { padding: 20 },
-  header: { marginBottom: 20, marginTop: 10 },
-  greeting: { fontSize: 26, fontWeight: '800', color: '#0F172A' },
-  subtitle: { fontSize: 14, color: '#64748B', marginTop: 4 },
+  header: { marginBottom: 18, marginTop: 8 },
+  greeting: { fontSize: 25, fontWeight: '800', color: '#0F172A' },
+  subtitle: { fontSize: 13, color: '#64748B', marginTop: 4 },
   card: {
     backgroundColor: '#FFFFFF',
     borderRadius: 16,
@@ -344,6 +390,30 @@ const styles = StyleSheet.create({
     shadowRadius: 10,
     elevation: 3,
   },
+  tripToggleContainer: {
+    flexDirection: 'row',
+    backgroundColor: '#F1F5F9',
+    borderRadius: 10,
+    padding: 4,
+    marginBottom: 16,
+  },
+  tripToggleBtn: {
+    flex: 1,
+    paddingVertical: 8,
+    alignItems: 'center',
+    borderRadius: 8,
+  },
+  tripToggleBtnActive: {
+    backgroundColor: '#2563EB',
+  },
+  tripToggleText: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: '#64748B',
+  },
+  tripToggleTextActive: {
+    color: '#FFFFFF',
+  },
   label: { fontSize: 12, fontWeight: '600', color: '#64748B', marginBottom: 6 },
   inputRow: {
     flexDirection: 'row',
@@ -351,11 +421,11 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: '#CBD5E1',
     borderRadius: 10,
-    paddingHorizontal: 12,
-    height: 48,
+    paddingHorizontal: 10,
+    height: 46,
     backgroundColor: '#F8FAFC',
   },
-  input: { flex: 1, marginLeft: 10, fontSize: 15, fontWeight: '600', color: '#0F172A' },
+  input: { flex: 1, marginLeft: 8, fontSize: 14, fontWeight: '600', color: '#0F172A' },
   suggestionBox: {
     backgroundColor: '#FFFFFF',
     borderWidth: 1,
@@ -390,6 +460,7 @@ const styles = StyleSheet.create({
     borderRadius: 20,
     marginVertical: 6,
   },
+  dateRow: { flexDirection: 'row' },
   optionsRow: { flexDirection: 'row', marginTop: 14 },
   counterBox: {
     flexDirection: 'row',
@@ -417,12 +488,7 @@ const styles = StyleSheet.create({
     marginTop: 10,
     gap: 6,
   },
-  warningText: {
-    color: '#DC2626',
-    fontSize: 12,
-    fontWeight: '600',
-    flex: 1,
-  },
+  warningText: { color: '#DC2626', fontSize: 12, fontWeight: '600', flex: 1 },
   classSelector: {
     borderWidth: 1,
     borderColor: '#2563EB',

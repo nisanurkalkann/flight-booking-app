@@ -1,15 +1,19 @@
 import React from 'react';
+import { View, ActivityIndicator } from 'react-native';
 import { NavigationContainer } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
-import { Search, Ticket } from 'lucide-react-native';
+import { Search, Ticket, Settings } from 'lucide-react-native';
 
+import { AuthProvider, useAuth } from './src/context/AuthContext';
 import { BookingProvider } from './src/context/BookingContext';
+import AuthScreen from './src/screens/AuthScreen';
 import HomeScreen from './src/screens/HomeScreen';
 import FlightResultsScreen from './src/screens/FlightResultsScreen';
 import SeatSelectionScreen from './src/screens/SeatSelectionScreen';
 import CheckoutScreen from './src/screens/CheckoutScreen';
 import MyTicketsScreen from './src/screens/MyTicketsScreen';
+import SettingsScreen from './src/screens/SettingsScreen';
 
 const Stack = createNativeStackNavigator();
 const Tab = createBottomTabNavigator();
@@ -43,10 +47,22 @@ function BookingStack() {
   );
 }
 
-export default function App() {
+function RootNavigator() {
+  const { user, loading } = useAuth();
+
+  if (loading) {
+    return (
+      <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center' }}>
+        <ActivityIndicator size="large" color="#2563EB" />
+      </View>
+    );
+  }
+
   return (
-    <BookingProvider>
-      <NavigationContainer>
+    <NavigationContainer>
+      {!user ? (
+        <AuthScreen />
+      ) : (
         <Tab.Navigator
           screenOptions={{
             headerShown: false,
@@ -70,8 +86,26 @@ export default function App() {
               tabBarIcon: ({ color, size }) => <Ticket color={color} size={size} />,
             }}
           />
+          <Tab.Screen
+            name="Settings"
+            component={SettingsScreen}
+            options={{
+              tabBarLabel: 'Ayarlar',
+              tabBarIcon: ({ color, size }) => <Settings color={color} size={size} />,
+            }}
+          />
         </Tab.Navigator>
-      </NavigationContainer>
-    </BookingProvider>
+      )}
+    </NavigationContainer>
+  );
+}
+
+export default function App() {
+  return (
+    <AuthProvider>
+      <BookingProvider>
+        <RootNavigator />
+      </BookingProvider>
+    </AuthProvider>
   );
 }
