@@ -142,7 +142,7 @@ export default function AuthScreen() {
                   <User size={18} color="#2563EB" />
                   <TextInput
                     style={styles.input}
-                    placeholder="Örn: Nisa Nur Kalkan"
+                    placeholder="Örn: Nisanur Kalkan"
                     autoCapitalize="words"
                     value={fullName}
                     onChangeText={setFullName}

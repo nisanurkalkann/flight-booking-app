@@ -300,7 +300,7 @@ export default function CheckoutScreen({ navigation }) {
           <Text style={styles.fieldLabel}>Kart Üzerindeki Ad Soyad</Text>
           <TextInput
             style={styles.input}
-            placeholder="Örn: NİSA NUR KALKAN"
+            placeholder="Örn: NİSANUR KALKAN"
             autoCapitalize="characters"
             value={cardHolder}
             onChangeText={(value) => {
