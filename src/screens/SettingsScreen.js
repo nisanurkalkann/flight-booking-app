@@ -16,13 +16,26 @@ import {
   KeyRound,
   ShieldCheck,
   Ticket,
+  Globe,
+  Coins,
 } from 'lucide-react-native';
 import { useAuth } from '../context/AuthContext';
 import { useBooking } from '../context/BookingContext';
 
+const CURRENCY_OPTIONS = [
+  { code: 'TRY', label: 'TRY (₺)' },
+  { code: 'USD', label: 'USD ($)' },
+  { code: 'EUR', label: 'EUR (€)' },
+];
+
+const LANGUAGE_OPTIONS = [
+  { code: 'TR', label: 'Türkçe' },
+  { code: 'EN', label: 'English' },
+];
+
 export default function SettingsScreen() {
   const { user, logout, resetPassword, deleteAccount } = useAuth();
-  const { tickets } = useBooking();
+  const { tickets, language, setLanguage, currency, setCurrency } = useBooking();
   const [processing, setProcessing] = useState(false);
 
   const handlePasswordReset = async () => {
@@ -110,6 +123,68 @@ export default function SettingsScreen() {
           <Text style={styles.statsText}>
             Aktif Bilet Sayısı: {tickets.length}
           </Text>
+        </View>
+      </View>
+
+      {/* Uygulama Tercihleri: Dil ve Para Birimi */}
+      <Text style={styles.sectionTitle}>Uygulama Tercihleri</Text>
+      <View style={styles.menuCard}>
+        <View style={styles.preferenceBlock}>
+          <View style={styles.prefHeaderRow}>
+            <View style={[styles.iconBox, { backgroundColor: '#EFF6FF' }]}>
+              <Globe size={20} color="#2563EB" />
+            </View>
+            <View style={styles.menuTextBox}>
+              <Text style={styles.menuTitle}>Dil Seçimi</Text>
+              <Text style={styles.menuSubtitle}>Uygulama arayüz dilini belirleyin</Text>
+            </View>
+          </View>
+          <View style={styles.pillGroup}>
+            {LANGUAGE_OPTIONS.map((item) => {
+              const active = language === item.code;
+              return (
+                <TouchableOpacity
+                  key={item.code}
+                  style={[styles.optionPill, active && styles.optionPillActive]}
+                  onPress={() => setLanguage(item.code)}
+                >
+                  <Text style={[styles.optionPillText, active && styles.optionPillTextActive]}>
+                    {item.label}
+                  </Text>
+                </TouchableOpacity>
+              );
+            })}
+          </View>
+        </View>
+
+        <View style={styles.divider} />
+
+        <View style={styles.preferenceBlock}>
+          <View style={styles.prefHeaderRow}>
+            <View style={[styles.iconBox, { backgroundColor: '#F0FDF4' }]}>
+              <Coins size={20} color="#16A34A" />
+            </View>
+            <View style={styles.menuTextBox}>
+              <Text style={styles.menuTitle}>Para Birimi</Text>
+              <Text style={styles.menuSubtitle}>Bilet fiyatlarının gösterim birimi</Text>
+            </View>
+          </View>
+          <View style={styles.pillGroup}>
+            {CURRENCY_OPTIONS.map((item) => {
+              const active = currency === item.code;
+              return (
+                <TouchableOpacity
+                  key={item.code}
+                  style={[styles.optionPill, active && styles.optionPillActive]}
+                  onPress={() => setCurrency(item.code)}
+                >
+                  <Text style={[styles.optionPillText, active && styles.optionPillTextActive]}>
+                    {item.label}
+                  </Text>
+                </TouchableOpacity>
+              );
+            })}
+          </View>
         </View>
       </View>
 
@@ -247,6 +322,40 @@ const styles = StyleSheet.create({
     marginBottom: 20,
     overflow: 'hidden',
   },
+  preferenceBlock: {
+    padding: 15,
+  },
+  prefHeaderRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 14,
+    marginBottom: 12,
+  },
+  pillGroup: {
+    flexDirection: 'row',
+    gap: 8,
+  },
+  optionPill: {
+    flex: 1,
+    paddingVertical: 8,
+    borderRadius: 10,
+    borderWidth: 1,
+    borderColor: '#CBD5E1',
+    backgroundColor: '#F8FAFC',
+    alignItems: 'center',
+  },
+  optionPillActive: {
+    borderColor: '#2563EB',
+    backgroundColor: '#EFF6FF',
+  },
+  optionPillText: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: '#475569',
+  },
+  optionPillTextActive: {
+    color: '#2563EB',
+  },
   menuItem: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -263,7 +372,7 @@ const styles = StyleSheet.create({
   menuTextBox: { flex: 1 },
   menuTitle: { fontSize: 15, fontWeight: '700', color: '#0F172A' },
   menuSubtitle: { fontSize: 12, color: '#64748B', marginTop: 2 },
-  divider: { height: 1, backgroundColor: '#F1F5F9', marginLeft: 68 },
+  divider: { height: 1, backgroundColor: '#F1F5F9', marginLeft: 15 },
   loadingOverlay: {
     marginTop: 10,
     alignItems: 'center',

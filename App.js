@@ -3,7 +3,7 @@ import { View, ActivityIndicator } from 'react-native';
 import { NavigationContainer } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
-import { Search, Ticket, Settings } from 'lucide-react-native';
+import { Search, Ticket, Settings, Tag } from 'lucide-react-native';
 
 import { AuthProvider, useAuth } from './src/context/AuthContext';
 import { BookingProvider } from './src/context/BookingContext';
@@ -13,6 +13,7 @@ import FlightResultsScreen from './src/screens/FlightResultsScreen';
 import SeatSelectionScreen from './src/screens/SeatSelectionScreen';
 import CheckoutScreen from './src/screens/CheckoutScreen';
 import MyTicketsScreen from './src/screens/MyTicketsScreen';
+import CampaignsScreen from './src/screens/CampaignsScreen';
 import SettingsScreen from './src/screens/SettingsScreen';
 
 const Stack = createNativeStackNavigator();
@@ -76,6 +77,14 @@ function RootNavigator() {
             options={{
               tabBarLabel: 'Uçuş Ara',
               tabBarIcon: ({ color, size }) => <Search color={color} size={size} />,
+            }}
+          />
+          <Tab.Screen
+            name="Campaigns"
+            component={CampaignsScreen}
+            options={{
+              tabBarLabel: 'Kampanyalar',
+              tabBarIcon: ({ color, size }) => <Tag color={color} size={size} />,
             }}
           />
           <Tab.Screen

@@ -17,6 +17,9 @@ import {
   Users,
   Search,
   AlertCircle,
+  Plane,
+  Sparkles,
+  ChevronRight,
 } from 'lucide-react-native';
 import { useBooking } from '../context/BookingContext';
 
@@ -74,6 +77,7 @@ export default function HomeScreen({ navigation }) {
     cabinClass,
     setCabinClass,
     resetBookingSelections,
+    language,
   } = useBooking();
 
   const [origin, setOrigin] = useState('İSTANBUL');
@@ -142,7 +146,7 @@ export default function HomeScreen({ navigation }) {
       destination: destinationCode,
       departureDate,
       returnDate: tripType === 'round-trip' ? returnDate : null,
-      step: 'outbound', // 'outbound' | 'return'
+      step: 'outbound',
     });
   };
 
@@ -156,10 +160,48 @@ export default function HomeScreen({ navigation }) {
         contentContainerStyle={styles.scrollContent}
         keyboardShouldPersistTaps="handled"
       >
-        <View style={styles.header}>
-          <Text style={styles.greeting}>Nereye uçmak istersin?</Text>
-          <Text style={styles.subtitle}>Tek yön veya gidiş-dönüş en uygun bileti bul</Text>
+        {/* Üst Uygulama Markası: SkyRoute */}
+        <View style={styles.brandBar}>
+          <View style={styles.brandLogoRow}>
+            <View style={styles.brandIconBox}>
+              <Plane size={18} color="#FFFFFF" />
+            </View>
+            <Text style={styles.brandTitle}>SkyRoute</Text>
+          </View>
+          <View style={styles.brandBadge}>
+            <Text style={styles.brandBadgeText}>{language}</Text>
+          </View>
         </View>
+
+        <View style={styles.header}>
+          <Text style={styles.greeting}>
+            {language === 'EN' ? 'Where would you like to fly?' : 'Nereye uçmak istersin?'}
+          </Text>
+          <Text style={styles.subtitle}>
+            {language === 'EN'
+              ? 'Find the best one-way or round-trip flights'
+              : 'Tek yön veya gidiş-dönüş en uygun bileti bul'}
+          </Text>
+        </View>
+
+        {/* Yılbaşı Özel Kampanya Banner */}
+        <TouchableOpacity
+          style={styles.promoCard}
+          activeOpacity={0.85}
+          onPress={() => navigation.navigate('Campaigns')}
+        >
+          <View style={styles.promoIconCircle}>
+            <Sparkles size={20} color="#DC2626" />
+          </View>
+          <View style={{ flex: 1 }}>
+            <Text style={styles.promoBadgeText}>YILBAŞI ÖZEL KAMPANYA</Text>
+            <Text style={styles.promoTitle}>Tüm Uçuşlarda %15 İndirim!</Text>
+            <Text style={styles.promoSub}>
+              Kupon Kodu: <Text style={{ fontWeight: '800' }}>YILBASI15</Text> • Detaylar için dokun
+            </Text>
+          </View>
+          <ChevronRight size={20} color="#DC2626" />
+        </TouchableOpacity>
 
         <View style={styles.card}>
           {/* Tek Yön / Gidiş-Dönüş Seçici */}
@@ -378,9 +420,81 @@ export default function HomeScreen({ navigation }) {
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: '#F1F5F9' },
   scrollContent: { padding: 20 },
-  header: { marginBottom: 18, marginTop: 8 },
-  greeting: { fontSize: 25, fontWeight: '800', color: '#0F172A' },
-  subtitle: { fontSize: 13, color: '#64748B', marginTop: 4 },
+  brandBar: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 12,
+  },
+  brandLogoRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  brandIconBox: {
+    width: 32,
+    height: 32,
+    borderRadius: 9,
+    backgroundColor: '#2563EB',
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  brandTitle: {
+    fontSize: 20,
+    fontWeight: '900',
+    color: '#2563EB',
+    letterSpacing: -0.3,
+  },
+  brandBadge: {
+    backgroundColor: '#E2E8F0',
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 8,
+  },
+  brandBadgeText: {
+    fontSize: 11,
+    fontWeight: '800',
+    color: '#334155',
+  },
+  header: { marginBottom: 14 },
+  greeting: { fontSize: 24, fontWeight: '800', color: '#0F172A' },
+  subtitle: { fontSize: 13, color: '#64748B', marginTop: 3 },
+  promoCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#FEF2F2',
+    borderWidth: 1,
+    borderColor: '#FECACA',
+    borderRadius: 14,
+    padding: 12,
+    marginBottom: 16,
+    gap: 12,
+  },
+  promoIconCircle: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: '#FEE2E2',
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  promoBadgeText: {
+    fontSize: 10,
+    fontWeight: '800',
+    color: '#DC2626',
+    letterSpacing: 0.4,
+  },
+  promoTitle: {
+    fontSize: 15,
+    fontWeight: '800',
+    color: '#991B1B',
+    marginTop: 1,
+  },
+  promoSub: {
+    fontSize: 12,
+    color: '#B91C1C',
+    marginTop: 2,
+  },
   card: {
     backgroundColor: '#FFFFFF',
     borderRadius: 16,

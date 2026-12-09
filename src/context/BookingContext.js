@@ -1,13 +1,13 @@
-import React, { createContext, useState, useEffect, useContext } from 'react';
+import React, { createContext, useContext, useState, useEffect } from 'react';
 import {
   collection,
   doc,
   setDoc,
-  deleteDoc,
   getDoc,
-  onSnapshot,
+  deleteDoc,
   query,
   where,
+  onSnapshot,
   arrayUnion,
   arrayRemove,
 } from 'firebase/firestore';
@@ -16,33 +16,43 @@ import { useAuth } from './AuthContext';
 
 const BookingContext = createContext();
 
-export const FARE_PACKAGES = [
-  {
-    id: 'eco',
+export const FARE_PACKAGES = {
+  EcoFly: {
+    id: 'EcoFly',
     name: 'EcoFly',
+    multiplier: 1,
     baggage: '15 kg Bagaj + 8 kg Kabin',
-    changeRule: 'Değişiklik ücretli, iptal yok',
-    extraPrice: 0,
+    changeRule: 'Değişiklik Ücretli',
   },
-  {
-    id: 'flex',
-    name: 'ExtraFlex',
-    baggage: '20 kg Bagaj + 8 kg Kabin',
-    changeRule: 'Ücretsiz değişiklik + Koltuk seçimi',
-    extraPrice: 450,
+  ExtraFly: {
+    id: 'ExtraFly',
+    name: 'ExtraFly',
+    multiplier: 1.25,
+    baggage: '20 kg Bagaj + Koltuk Seçimi',
+    changeRule: '1 Ücretsiz Değişiklik',
   },
-  {
-    id: 'plus',
-    name: 'PrimePlus',
-    baggage: '30 kg Bagaj + İkram',
-    changeRule: 'Kesintisiz ücretsiz iptal & değişiklik',
-    extraPrice: 950,
+  PrimeFly: {
+    id: 'PrimeFly',
+    name: 'PrimeFly',
+    multiplier: 1.55,
+    baggage: '30 kg Bagaj + İkram + İade Hakkı',
+    changeRule: 'Esnek İade & Değişiklik',
   },
-];
+};
 
-// Uçuş ve tarihe göre benzersiz koltuk doküman anahtarı üretir (Örn: TK2150_2026-12-10)
+const PROMO_CODES = {
+  YILBASI15: { code: 'YILBASI15', rate: 0.15, label: 'Yılbaşı Özel %15 İndirim' },
+  ERKEN10: { code: 'ERKEN10', rate: 0.10, label: 'Erken Rezervasyon %10 İndirim' },
+};
+
+const CURRENCIES = {
+  TRY: { code: 'TRY', symbol: '₺', rate: 1 },
+  USD: { code: 'USD', symbol: '$', rate: 0.029 },
+  EUR: { code: 'EUR', symbol: '€', rate: 0.027 },
+};
+
 export const buildFlightSeatKey = (flight) => {
-  if (!flight) return '';
+  if (!flight) return 'UNKNOWN_FLIGHT';
   const flightCode = (flight.flightNumber || flight.id || 'FLIGHT').replace(/[^a-zA-Z0-9]/g, '');
   const flightDate = (flight.date || 'NODATE').replace(/[^0-9-]/g, '');
   return `${flightCode}_${flightDate}`;
@@ -51,35 +61,29 @@ export const buildFlightSeatKey = (flight) => {
 export const BookingProvider = ({ children }) => {
   const { user } = useAuth();
 
-  // Yolculuk tipi ve tarihler
-  const [tripType, setTripType] = useState('one-way'); // 'one-way' | 'round-trip'
+  const [tripType, setTripType] = useState('one-way');
   const [returnDate, setReturnDate] = useState('2026-12-15');
-
-  // Gidiş uçuşu & koltukları
-  const [selectedFlight, setSelectedFlight] = useState(null);
-  const [selectedSeats, setSelectedSeats] = useState([]);
-
-  // Dönüş uçuşu & koltukları
-  const [selectedReturnFlight, setSelectedReturnFlight] = useState(null);
-  const [selectedReturnSeats, setSelectedReturnSeats] = useState([]);
-
-  // Yolcu, sınıf ve tarife paketi
   const [passengersCount, setPassengersCount] = useState(1);
   const [cabinClass, setCabinClass] = useState('Economy');
-  const [farePackage, setFarePackage] = useState(FARE_PACKAGES[0]);
 
-  // Buluttan gelen kullanıcı biletleri
+  const [selectedFlight, setSelectedFlight] = useState(null);
+  const [selectedReturnFlight, setSelectedReturnFlight] = useState(null);
+  const [farePackage, setFarePackage] = useState('EcoFly');
+  const [selectedSeats, setSelectedSeats] = useState([]);
+  const [selectedReturnSeats, setSelectedReturnSeats] = useState([]);
   const [tickets, setTickets] = useState([]);
-  const [ticketsLoading, setTicketsLoading] = useState(false);
 
-  // Giriş yapan kullanıcının biletlerini Firestore'dan gerçek zamanlı dinle
+  // Kampanya, Dil ve Para Birimi State'leri
+  const [appliedPromo, setAppliedPromo] = useState(null);
+  const [language, setLanguage] = useState('TR'); // 'TR' | 'EN'
+  const [currency, setCurrency] = useState('TRY'); // 'TRY' | 'USD' | 'EUR'
+
   useEffect(() => {
     if (!user?.uid) {
       setTickets([]);
       return;
     }
 
-    setTicketsLoading(true);
     const bookingsRef = collection(db, 'bookings');
     const q = query(bookingsRef, where('userId', '==', user.uid));
 
@@ -87,81 +91,109 @@ export const BookingProvider = ({ children }) => {
       q,
       (snapshot) => {
         const fetchedTickets = snapshot.docs
-          .map((docSnap) => ({ id: docSnap.id, ...docSnap.data() }))
+          .map((docSnap) => ({
+            id: docSnap.id,
+            ...docSnap.data(),
+          }))
           .sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
         setTickets(fetchedTickets);
-        setTicketsLoading(false);
       },
       (error) => {
-        console.error('Firestore bilet dinleme hatası:', error);
-        setTicketsLoading(false);
+        console.error('Biletler dinlenirken hata:', error);
       }
     );
 
     return () => unsubscribe();
-  }, [user?.uid]);
+  }, [user]);
 
-  // Dinamik toplam fiyat hesaplayıcı
-  const calculateTotalPrice = () => {
-    if (!selectedFlight) return 0;
-
-    const classMultiplier = cabinClass === 'Business' ? 1.8 : 1;
-    const legCount = tripType === 'round-trip' && selectedReturnFlight ? 2 : 1;
-
-    const outboundBase = Math.round(
-      selectedFlight.price * classMultiplier * passengersCount
-    );
-    const returnBase =
-      legCount === 2
-        ? Math.round(selectedReturnFlight.price * classMultiplier * passengersCount)
-        : 0;
-
-    const outboundSeatExtra = selectedSeats.reduce(
-      (sum, seat) => sum + (seat.extraFee || 0),
-      0
-    );
-    const returnSeatExtra =
-      legCount === 2
-        ? selectedReturnSeats.reduce((sum, seat) => sum + (seat.extraFee || 0), 0)
-        : 0;
-
-    const packageExtra =
-      (farePackage?.extraPrice || 0) * passengersCount * legCount;
-
-    return (
-      outboundBase +
-      returnBase +
-      outboundSeatExtra +
-      returnSeatExtra +
-      packageExtra
-    );
+  const applyPromoCode = (rawCode) => {
+    const cleaned = (rawCode || '').trim().toUpperCase();
+    if (!cleaned) {
+      return { success: false, message: 'Lütfen bir kupon kodu girin.' };
+    }
+    const found = PROMO_CODES[cleaned];
+    if (!found) {
+      return {
+        success: false,
+        message: 'Geçersiz kupon kodu. Aktif kod: YILBASI15',
+      };
+    }
+    setAppliedPromo(found);
+    return {
+      success: true,
+      message: `${found.code} uygulandı! Toplam tutarda %${Math.round(found.rate * 100)} indirim sağlandı.`,
+    };
   };
 
-  // Seçilen uçuşun buluttaki dolu koltuklarını getir
+  const removePromoCode = () => {
+    setAppliedPromo(null);
+  };
+
+  const formatPrice = (amountInTry) => {
+    const curr = CURRENCIES[currency] || CURRENCIES.TRY;
+    const converted = Math.round(amountInTry * curr.rate);
+    return `${converted.toLocaleString('tr-TR')} ${curr.symbol}`;
+  };
+
+  const resetBookingSelections = () => {
+    setSelectedFlight(null);
+    setSelectedReturnFlight(null);
+    setSelectedSeats([]);
+    setSelectedReturnSeats([]);
+    setFarePackage('EcoFly');
+  };
+
   const getOccupiedSeatsForFlight = async (flight) => {
+    if (!flight) return [];
     const key = buildFlightSeatKey(flight);
-    if (!key) return [];
-    const seatDocRef = doc(db, 'occupiedSeats', key);
-    const snap = await getDoc(seatDocRef);
-    return snap.exists() ? snap.data().seats || [] : [];
+    const snap = await getDoc(doc(db, 'occupiedSeats', key));
+    if (snap.exists()) {
+      return snap.data().seats || [];
+    }
+    return [];
   };
 
-  // Rezervasyonu Firestore'a kaydet ve koltukları bulutta kilitle
-  const completeBooking = async (passengerInfos) => {
-    if (!user?.uid) throw new Error('Bilet almak için giriş yapmış olmalısınız.');
-    if (!selectedFlight) throw new Error('Gidiş uçuşu bilgisi bulunamadı.');
-    if (selectedSeats.length !== passengersCount) {
-      throw new Error('Her yolcu için gidiş koltuğu seçmelisiniz.');
+  const calculatePriceBreakdown = () => {
+    if (!selectedFlight) {
+      return { subtotal: 0, discount: 0, total: 0 };
     }
-    if (tripType === 'round-trip') {
-      if (!selectedReturnFlight) throw new Error('Dönüş uçuşu seçilmedi.');
-      if (selectedReturnSeats.length !== passengersCount) {
-        throw new Error('Her yolcu için dönüş koltuğu seçmelisiniz.');
-      }
+    const pkgMultiplier = FARE_PACKAGES[farePackage]?.multiplier || 1;
+    const classMultiplier = cabinClass === 'Business' ? 1.8 : 1;
+
+    const outboundBase = selectedFlight.price * pkgMultiplier * classMultiplier;
+    const outboundSeatExtra = selectedSeats.reduce((sum, s) => sum + (s.extraPrice || 0), 0);
+    let subtotal = outboundBase * passengersCount + outboundSeatExtra;
+
+    if (tripType === 'round-trip' && selectedReturnFlight) {
+      const returnBase = selectedReturnFlight.price * pkgMultiplier * classMultiplier;
+      const returnSeatExtra = selectedReturnSeats.reduce((sum, s) => sum + (s.extraPrice || 0), 0);
+      subtotal += returnBase * passengersCount + returnSeatExtra;
     }
 
-    // Son saniye koltuk çakışma kontrolü (başka kullanıcı aynı anda aldı mı?)
-    const outboundKey = buildFlightSeatKey(selectedFlight);
+    subtotal = Math.round(subtotal);
+    const discount = appliedPromo ? Math.round(subtotal * appliedPromo.rate) : 0;
+    const total = Math.max(0, subtotal - discount);
+
+    return { subtotal, discount, total };
+  };
+
+  const calculateTotalPrice = () => calculatePriceBreakdown().total;
+
+  const generatePNR = () => {
+    const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+    let pnr = '';
+    for (let i = 0; i < 6; i++) {
+      pnr += chars.charAt(Math.floor(Math.random() * chars.length));
+    }
+    return pnr;
+  };
+
+  const completeBooking = async (passengerInfos) => {
+    if (!user?.uid) {
+      throw new Error('Bilet alabilmek için giriş yapmalısınız.');
+    }
+
+    // 1. Gidiş Uçuşu Son Saniye Koltuk Çakışma Kontrolü
     const alreadyOccupiedOutbound = await getOccupiedSeatsForFlight(selectedFlight);
     const requestedOutboundCodes = selectedSeats.map((s) => s.code);
     const conflictOutbound = requestedOutboundCodes.find((code) =>
@@ -169,12 +201,27 @@ export const BookingProvider = ({ children }) => {
     );
     if (conflictOutbound) {
       throw new Error(
-        `Üzgünüz, ${conflictOutbound} koltuğu az önce başka bir yolcu tarafından satın alındı. Lütfen farklı bir koltuk seçin.`
+        `Üzgünüz, gidiş uçuşundaki ${conflictOutbound} koltuğu az önce başka bir yolcu tarafından satın alındı. Lütfen koltuk seçimine dönüp başka bir koltuk seçin.`
       );
     }
 
-    const pnr = Math.random().toString(36).substring(2, 8).toUpperCase();
-    const totalPrice = calculateTotalPrice();
+    // 2. Dönüş Uçuşu Son Saniye Koltuk Çakışma Kontrolü (Gidiş-Dönüş ise)
+    let requestedReturnCodes = [];
+    if (tripType === 'round-trip' && selectedReturnFlight) {
+      const alreadyOccupiedReturn = await getOccupiedSeatsForFlight(selectedReturnFlight);
+      requestedReturnCodes = selectedReturnSeats.map((s) => s.code);
+      const conflictReturn = requestedReturnCodes.find((code) =>
+        alreadyOccupiedReturn.includes(code)
+      );
+      if (conflictReturn) {
+        throw new Error(
+          `Üzgünüz, dönüş uçuşundaki ${conflictReturn} koltuğu az önce başka bir yolcu tarafından satın alındı. Lütfen dönüş koltuğunuzu değiştirin.`
+        );
+      }
+    }
+
+    const pnr = generatePNR();
+    const breakdown = calculatePriceBreakdown();
 
     const newTicket = {
       pnr,
@@ -182,62 +229,60 @@ export const BookingProvider = ({ children }) => {
       userEmail: user.email || '',
       tripType,
       flight: selectedFlight,
-      seats: selectedSeats,
       returnFlight: tripType === 'round-trip' ? selectedReturnFlight : null,
-      returnSeats: tripType === 'round-trip' ? selectedReturnSeats : [],
+      farePackage: FARE_PACKAGES[farePackage],
       cabinClass,
-      farePackage,
+      seats: selectedSeats,
+      returnSeats: tripType === 'round-trip' ? selectedReturnSeats : [],
       passengersCount,
       passengerInfos,
-      totalPrice,
-      bookedAt: new Date().toLocaleDateString('tr-TR'),
+      promoCode: appliedPromo?.code || null,
+      discountAmount: breakdown.discount,
+      totalPrice: breakdown.total,
+      currency,
       createdAt: Date.now(),
+      status: 'Onaylandı',
     };
 
-    // 1. Bileti Firestore 'bookings' koleksiyonuna kaydet
+    // 3. Bileti Firestore 'bookings' koleksiyonuna yaz
     await setDoc(doc(db, 'bookings', pnr), newTicket);
 
-    // 2. Gidiş koltuklarını 'occupiedSeats' koleksiyonunda kilitle
-    if (outboundKey && requestedOutboundCodes.length > 0) {
+    // 4. Gidiş koltuklarını kilitle
+    const outboundKey = buildFlightSeatKey(selectedFlight);
+    if (requestedOutboundCodes.length > 0) {
       await setDoc(
         doc(db, 'occupiedSeats', outboundKey),
         {
-          flightNumber: selectedFlight.flightNumber || '',
-          date: selectedFlight.date || '',
+          flightNumber: selectedFlight.flightNumber,
+          date: selectedFlight.date,
           seats: arrayUnion(...requestedOutboundCodes),
         },
         { merge: true }
       );
     }
 
-    // 3. Gidiş-dönüş ise dönüş koltuklarını da kilitle
-    if (tripType === 'round-trip' && selectedReturnFlight) {
+    // 5. Dönüş koltuklarını kilitle
+    if (tripType === 'round-trip' && selectedReturnFlight && requestedReturnCodes.length > 0) {
       const returnKey = buildFlightSeatKey(selectedReturnFlight);
-      const requestedReturnCodes = selectedReturnSeats.map((s) => s.code);
-      if (returnKey && requestedReturnCodes.length > 0) {
-        await setDoc(
-          doc(db, 'occupiedSeats', returnKey),
-          {
-            flightNumber: selectedReturnFlight.flightNumber || '',
-            date: selectedReturnFlight.date || '',
-            seats: arrayUnion(...requestedReturnCodes),
-          },
-          { merge: true }
-        );
-      }
+      await setDoc(
+        doc(db, 'occupiedSeats', returnKey),
+        {
+          flightNumber: selectedReturnFlight.flightNumber,
+          date: selectedReturnFlight.date,
+          seats: arrayUnion(...requestedReturnCodes),
+        },
+        { merge: true }
+      );
     }
 
     return newTicket;
   };
 
-  // Bilet iptali ve kilitli koltukları tekrar boşa çıkarma
   const cancelTicket = async (pnr) => {
     const targetTicket = tickets.find((t) => t.pnr === pnr);
 
-    // Bileti Firestore'dan sil
     await deleteDoc(doc(db, 'bookings', pnr));
 
-    // Kilitlenmiş gidiş koltuklarını serbest bırak
     if (targetTicket?.flight && targetTicket?.seats?.length > 0) {
       const outboundKey = buildFlightSeatKey(targetTicket.flight);
       const codesToFree = targetTicket.seats.map((s) => s.code);
@@ -248,7 +293,6 @@ export const BookingProvider = ({ children }) => {
       );
     }
 
-    // Kilitlenmiş dönüş koltuklarını serbest bırak
     if (targetTicket?.returnFlight && targetTicket?.returnSeats?.length > 0) {
       const returnKey = buildFlightSeatKey(targetTicket.returnFlight);
       const returnCodesToFree = targetTicket.returnSeats.map((s) => s.code);
@@ -260,14 +304,6 @@ export const BookingProvider = ({ children }) => {
     }
   };
 
-  const resetBookingSelections = () => {
-    setSelectedFlight(null);
-    setSelectedSeats([]);
-    setSelectedReturnFlight(null);
-    setSelectedReturnSeats([]);
-    setFarePackage(FARE_PACKAGES[0]);
-  };
-
   return (
     <BookingContext.Provider
       value={{
@@ -275,27 +311,35 @@ export const BookingProvider = ({ children }) => {
         setTripType,
         returnDate,
         setReturnDate,
-        selectedFlight,
-        setSelectedFlight,
-        selectedSeats,
-        setSelectedSeats,
-        selectedReturnFlight,
-        setSelectedReturnFlight,
-        selectedReturnSeats,
-        setSelectedReturnSeats,
         passengersCount,
         setPassengersCount,
         cabinClass,
         setCabinClass,
+        selectedFlight,
+        setSelectedFlight,
+        selectedReturnFlight,
+        setSelectedReturnFlight,
         farePackage,
         setFarePackage,
+        selectedSeats,
+        setSelectedSeats,
+        selectedReturnSeats,
+        setSelectedReturnSeats,
         tickets,
-        ticketsLoading,
+        appliedPromo,
+        applyPromoCode,
+        removePromoCode,
+        language,
+        setLanguage,
+        currency,
+        setCurrency,
+        formatPrice,
+        resetBookingSelections,
+        calculatePriceBreakdown,
         calculateTotalPrice,
-        getOccupiedSeatsForFlight,
         completeBooking,
         cancelTicket,
-        resetBookingSelections,
+        getOccupiedSeatsForFlight,
       }}
     >
       {children}
